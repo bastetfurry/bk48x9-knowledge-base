@@ -1,0 +1,14 @@
+# Local environments and tool state
+.venv/
+.opencode/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Temporary and editor artifacts
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db

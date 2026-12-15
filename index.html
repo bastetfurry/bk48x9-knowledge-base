@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BK4819 / BK4829 Documentation</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --panel: #ffffff;
+    --line: #d8dee6;
+    --text: #1c2633;
+    --muted: #607084;
+    --accent: #205ea8;
+    --code-bg: #f0f3f7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    line-height: 1.55;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 9px 18px;
+    background: #1f2a37;
+    color: #fff;
+  }
+  .brand { font-weight: 650; white-space: nowrap; }
+  .topbar a { color: #d8e7fb; text-decoration: none; font-size: 0.9rem; }
+  .topbar a:hover { color: #fff; text-decoration: underline; }
+  .spacer { flex: 1; }
+  .wrap { padding: 18px 28px 48px; width: 100%; }
+  #status { margin-bottom: 12px; color: var(--muted); }
+  #status.error {
+    color: #a32626;
+    background: #fbeaea;
+    border: 1px solid #e3b4b4;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  #content {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 22px 28px 32px;
+    width: 100%;
+    overflow-wrap: break-word;
+  }
+  a[id] { scroll-margin-top: 68px; }
+  h1, h2, h3, h4, h5, h6 { line-height: 1.25; margin: 1.4em 0 0.55em; }
+  h1 { margin-top: 0; font-size: 1.75rem; border-bottom: 1px solid var(--line); padding-bottom: 0.25em; }
+  h2 { font-size: 1.35rem; border-bottom: 1px solid var(--line); padding-bottom: 0.2em; }
+  h3 { font-size: 1.12rem; }
+  h4 { font-size: 1rem; }
+  p, ul, ol, blockquote { margin: 0.65em 0; }
+  a { color: var(--accent); }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    background: var(--code-bg);
+    padding: 0.1em 0.3em;
+    border-radius: 4px;
+  }
+  pre {
+    background: var(--code-bg);
+    padding: 12px 14px;
+    border-radius: 7px;
+    overflow-x: auto;
+    line-height: 1.4;
+  }
+  pre code { background: transparent; padding: 0; font-size: 0.86rem; }
+  table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    margin: 0.9em 0 1.2em;
+    font-size: 0.92rem;
+  }
+  th, td {
+    border: 1px solid var(--line);
+    padding: 5px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f2f5f9; }
+  tr:nth-child(even) td { background: #fafbfd; }
+  blockquote {
+    border-left: 4px solid var(--line);
+    margin-left: 0;
+    padding-left: 14px;
+    color: var(--muted);
+  }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
+  @media (max-width: 700px) {
+    .wrap { padding: 10px 10px 32px; }
+    #content { padding: 14px 14px 22px; }
+    .brand { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <span class="brand">BK4819 / BK4829 Documentation</span>
+  <span class="spacer"></span>
+  <a href="/editor">Editor</a>
+  <a id="rawLink" href="/docs/index.md">Raw Markdown</a>
+</header>
+<main class="wrap">
+  <div id="status">Loading…</div>
+  <article id="content" class="markdown-body"></article>
+</main>
+<script src="tools/vendor/marked/marked.min.js"></script>
+<script>
+"use strict";
+
+const content = document.getElementById("content");
+const statusBox = document.getElementById("status");
+const rawLink = document.getElementById("rawLink");
+let currentFile = "/docs/index.md";
+
+function normalizeDocPath(path) {
+  const url = new URL(path, location.origin + "/");
+  if (url.origin !== location.origin || !url.pathname.startsWith("/docs/") || !url.pathname.endsWith(".md")) {
+    throw new Error("Only Markdown files under /docs/ can be viewed.");
+  }
+  return url.pathname;
+}
+
+function scrollToHash(hash) {
+  if (!hash) return;
+  const id = decodeURIComponent(hash);
+  const target = document.getElementById(id);
+  if (target) target.scrollIntoView({ block: "start" });
+}
+
+async function loadDoc(path, hash, push = true) {
+  try {
+    statusBox.className = "";
+    statusBox.style.display = "";
+    statusBox.textContent = "Loading…";
+    const file = normalizeDocPath(path);
+    const response = await fetch(file, { cache: "no-store" });
+    if (!response.ok) throw new Error(`Could not load ${file}: HTTP ${response.status}`);
+    const markdown = await response.text();
+    currentFile = file;
+    content.innerHTML = marked.parse(markdown, { gfm: true, breaks: false });
+    rawLink.href = file;
+    const heading = content.querySelector("h1");
+    const title = heading ? heading.textContent : file.split("/").pop();
+    document.title = `${title} · BK4819 / BK4829`;
+    statusBox.style.display = "none";
+    const url = `/?file=${encodeURIComponent(file.replace(/^\//, ""))}${hash ? "#" + hash : ""}`;
+    if (push) history.pushState(null, "", url);
+    requestAnimationFrame(() => scrollToHash(hash));
+  } catch (err) {
+    statusBox.className = "error";
+    statusBox.style.display = "";
+    statusBox.textContent = String(err.message || err);
+    content.replaceChildren();
+  }
+}
+
+content.addEventListener("click", event => {
+  const link = event.target.closest("a");
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  const href = link.getAttribute("href");
+  if (!href) return;
+  if (href.startsWith("#")) {
+    event.preventDefault();
+    history.pushState(null, "", location.pathname + location.search + href);
+    scrollToHash(href.slice(1));
+    return;
+  }
+  const target = new URL(href, location.origin + currentFile);
+  if (target.origin === location.origin && target.pathname.startsWith("/docs/") && target.pathname.endsWith(".md")) {
+    event.preventDefault();
+    loadDoc(target.pathname, target.hash ? target.hash.slice(1) : "", true);
+  }
+});
+
+window.addEventListener("popstate", () => {
+  const params = new URLSearchParams(location.search);
+  const file = params.get("file") || "docs/index.md";
+  loadDoc(file, location.hash ? location.hash.slice(1) : "", false);
+});
+
+const initialParams = new URLSearchParams(location.search);
+loadDoc(initialParams.get("file") || "docs/index.md", location.hash ? location.hash.slice(1) : "", false);
+</script>
+</body>
+</html>

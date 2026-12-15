@@ -1,0 +1,1160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BK4819 / BK4829 Register Editor</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/tools/vendor/easymde/easymde.min.css">
+<style>
+  :root {
+    --bg: #f4f6f8;
+    --panel: #ffffff;
+    --line: #d8dee6;
+    --text: #1c2633;
+    --muted: #607084;
+    --accent: #205ea8;
+    --accent-soft: #e8f0fa;
+    --danger: #a32626;
+    --danger-soft: #fbeaea;
+    --ok: #21633a;
+    --ok-soft: #e7f5ec;
+    --warn: #7a5a00;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    background: #1f2a37;
+    color: #fff;
+    flex: 0 0 auto;
+  }
+  .brand { font-weight: 650; letter-spacing: 0.01em; }
+  .spacer { flex: 1; }
+  .toplink { color: #d8e7fb; text-decoration: none; font-size: 0.9rem; white-space: nowrap; }
+  .toplink:hover { color: #fff; text-decoration: underline; }
+  .dirty { font-size: 0.85rem; color: #ffd27a; min-width: 8em; }
+  .btn {
+    border: 1px solid #b9c3cf;
+    background: #fff;
+    color: #1c2633;
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  .btn:hover { background: #eef2f6; }
+  .btn.primary { background: #2f7bd1; border-color: #2f7bd1; color: #fff; }
+  .btn.primary:hover { background: #2569b7; }
+  .btn.small { padding: 4px 9px; font-size: 0.85rem; }
+  .btn.danger { color: var(--danger); border-color: #e3b4b4; }
+  .btn.danger:hover { background: var(--danger-soft); }
+  .btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  #messages { flex: 0 0 auto; padding: 0 16px; }
+  .msg { margin: 12px 0 0; padding: 10px 14px; border-radius: 8px; border: 1px solid; }
+  .msg.error { background: var(--danger-soft); border-color: #e3b4b4; color: var(--danger); }
+  .msg.ok { background: var(--ok-soft); border-color: #b6dcc3; color: var(--ok); }
+  .msg.warn { background: #fff7dd; border-color: #e6d08a; color: var(--warn); }
+  .msg ul { margin: 6px 0 0 20px; padding: 0; }
+  .layout { display: flex; flex: 1; min-height: 0; }
+  .sidebar {
+    width: 290px;
+    flex: 0 0 290px;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .sidehead { padding: 10px; display: flex; gap: 6px; border-bottom: 1px solid var(--line); }
+  .sidehead input { flex: 1; min-width: 0; }
+  .reglist { overflow-y: auto; flex: 1; padding: 6px; }
+  .regitem {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .regitem:hover { background: #f0f4f8; }
+  .regitem.active { background: var(--accent-soft); }
+  .regaddr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; color: var(--accent); flex: 0 0 auto; }
+  .regname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .main { flex: 1; overflow-y: auto; padding: 16px; min-width: 0; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .regtitle { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--accent-soft);
+    color: var(--accent);
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .regtitle h2 { margin: 0; font-size: 1.2rem; flex: 1; overflow-wrap: anywhere; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .row { display: flex; gap: 12px; align-items: end; }
+  .wrap { flex-wrap: wrap; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+  .field > label, .resetitem > label { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+  .input, select.input, textarea.input {
+    width: 100%;
+    border: 1px solid #bcc7d4;
+    border-radius: 6px;
+    padding: 6px 8px;
+    background: #fff;
+  }
+  textarea.input { resize: vertical; min-height: 54px; line-height: 1.4; }
+  .input:focus { outline: 2px solid #8cb8ea; outline-offset: 1px; border-color: var(--accent); }
+  .resetrow { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 4px; }
+  .resetitem { display: flex; flex-direction: column; gap: 4px; width: 150px; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .toolbar h3 { margin: 0; font-size: 1rem; flex: 1; }
+  .muted { color: var(--muted); }
+  .hint { color: var(--muted); font-size: 0.9rem; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e4e9ef; vertical-align: top; }
+  th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid var(--line); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f7f9fc; }
+  tbody tr.selected { background: var(--accent-soft); }
+  td.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .empty { padding: 24px; color: var(--muted); text-align: center; }
+  .editor-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .editor-head h3 { margin: 0; flex: 1; font-size: 1rem; }
+  .modetabs { display: flex; gap: 6px; padding: 8px 10px 0; }
+  .modetabs .btn { flex: 1; }
+  .md-card .EasyMDEContainer .CodeMirror {
+    min-height: 520px;
+    border-color: #bcc7d4;
+    border-radius: 0 0 6px 6px;
+  }
+  .md-card .editor-toolbar {
+    border-color: #bcc7d4;
+    border-radius: 6px 6px 0 0;
+    background: #fff;
+  }
+  .md-card .editor-toolbar button {
+    color: var(--text);
+    font-size: 0.8rem;
+    padding: 0 7px;
+  }
+  .md-card .editor-preview, .md-card .editor-preview-side {
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+  .md-card .editor-preview table, .md-card .editor-preview-side table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+  }
+  .md-card .editor-preview th, .md-card .editor-preview td,
+  .md-card .editor-preview-side th, .md-card .editor-preview-side td {
+    border: 1px solid #d8dee6;
+    padding: 4px 7px;
+  }
+  @media (max-width: 900px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; flex: 0 0 220px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .grid2 { grid-template-columns: 1fr; }
+    .row { flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">BK4819 / BK4829 Register Editor</div>
+  <div id="dirty" class="dirty"></div>
+  <div class="spacer"></div>
+  <a class="toplink" href="/" target="_blank" rel="noopener">Markdown docs</a>
+  <button id="reloadBtn" class="btn">Reload</button>
+  <button id="saveBtn" class="btn primary">Save &amp; build docs</button>
+</header>
+<div id="messages"></div>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="modetabs">
+      <button id="modeRegistersBtn" class="btn small active">Registers</button>
+      <button id="modePagesBtn" class="btn small">Pages</button>
+    </div>
+    <div class="sidehead">
+      <input id="search" class="input" placeholder="Search register or name" autocomplete="off">
+      <button id="newBtn" class="btn small" title="Add a register">New</button>
+    </div>
+    <div id="regList" class="reglist"></div>
+  </aside>
+  <main id="main" class="main"></main>
+</div>
+<script src="/tools/vendor/easymde/easymde.min.js"></script>
+<script>
+"use strict";
+
+const READ_CODES = ["rw", "ro", "status", "zero", "one", "alias", "port", "mixed", "none"];
+const WRITE_CODES = ["rw", "w1c", "ignored", "port", "mixed", "none"];
+
+const state = {
+  data: null,
+  pagesData: null,
+  mode: "registers",
+  regAddr: null,
+  layoutIndex: 0,
+  fieldIndex: null,
+  pageIndex: 0,
+  search: "",
+  dirty: false,
+  mde: null,
+};
+
+function h(tag, props, ...kids) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else if (key === "value") { node.value = value; node.setAttribute("value", value); }
+    else if (key.startsWith("on") && typeof value === "function") {
+      node.addEventListener(key.slice(2).toLowerCase(), value);
+    } else if (value === true) node.setAttribute(key, "");
+    else if (value !== false && value != null) node.setAttribute(key, value);
+  }
+  const append = (kid) => {
+    if (kid == null || kid === false) return;
+    if (Array.isArray(kid)) { kid.forEach(append); return; }
+    node.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  };
+  kids.forEach(append);
+  return node;
+}
+
+function hex2(n) { return Number(n).toString(16).toUpperCase().padStart(2, "0"); }
+function formatWord(value) {
+  if (value == null) return "";
+  return "0x" + Number(value).toString(16).toUpperCase().padStart(4, "0");
+}
+function parseWord(text) {
+  const s = String(text).trim();
+  if (s === "" || s === "?" || s.toLowerCase() === "null" || s.toLowerCase() === "unknown") return null;
+  const n = Number(s);
+  if (!Number.isInteger(n) || n < 0 || n > 0xFFFF) throw new Error("Use a value from 0x0000 to 0xFFFF, or leave blank for unknown.");
+  return n;
+}
+function formatBits(bits) {
+  if (!bits || !bits.length) return "";
+  const sorted = [...new Set(bits)].sort((a, b) => a - b);
+  const ranges = [];
+  let start = sorted[0], prev = sorted[0];
+  for (const bit of sorted.slice(1)) {
+    if (bit === prev + 1) { prev = bit; continue; }
+    ranges.push([start, prev]);
+    start = prev = bit;
+  }
+  ranges.push([start, prev]);
+  return ranges.reverse().map(([lo, hi]) => lo === hi ? String(lo) : `${hi}:${lo}`).join(",");
+}
+function parseBits(spec) {
+  const bits = [];
+  const text = String(spec).trim();
+  if (!text) throw new Error("Enter at least one bit, e.g. 15:13,11.");
+  for (const raw of text.split(",")) {
+    const part = raw.trim();
+    if (!part) throw new Error("Invalid bit list.");
+    if (part.includes(":")) {
+      const pieces = part.split(":");
+      if (pieces.length !== 2) throw new Error(`Invalid bit range: ${part}`);
+      const hi = Number(pieces[0].trim());
+      const lo = Number(pieces[1].trim());
+      if (!Number.isInteger(hi) || !Number.isInteger(lo) || hi < lo || lo < 0 || hi > 15) {
+        throw new Error(`Invalid bit range: ${part}`);
+      }
+      for (let b = lo; b <= hi; b++) bits.push(b);
+    } else {
+      const b = Number(part);
+      if (!Number.isInteger(b) || b < 0 || b > 15) throw new Error(`Invalid bit: ${part}`);
+      bits.push(b);
+    }
+  }
+  if (new Set(bits).size !== bits.length) throw new Error("Duplicate bit in bit list.");
+  return bits.sort((a, b) => b - a);
+}
+function formatMask(bits) {
+  let mask = 0;
+  for (const b of bits || []) mask |= (1 << b);
+  return (mask >>> 0).toString(16).toUpperCase().padStart(4, "0");
+}
+function fieldLabel(field) { return field.symbol || field.name || "?"; }
+function currentReg() {
+  if (!state.data) return null;
+  return state.data.registers.find(r => r.address === state.regAddr) || null;
+}
+function currentLayout() {
+  const reg = currentReg();
+  return reg && reg.layouts ? (reg.layouts[state.layoutIndex] || null) : null;
+}
+function currentField() {
+  const layout = currentLayout();
+  return layout && state.fieldIndex != null ? (layout.fields[state.fieldIndex] || null) : null;
+}
+
+function setDirty(value = true) {
+  state.dirty = value;
+  document.getElementById("dirty").textContent = value ? "Unsaved changes" : "";
+}
+function clearMessages() {
+  document.getElementById("messages").replaceChildren();
+}
+function showErrors(title, errors) {
+  const box = document.getElementById("messages");
+  box.replaceChildren(h("div", { class: "msg error" },
+    h("strong", { text: title }),
+    h("ul", {}, (errors || []).map(e => h("li", { text: e })))
+  ));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function showInfo(text, warnings) {
+  const parts = [h("strong", { text: text })];
+  if (warnings && warnings.length) {
+    parts.push(h("div", { class: "msg warn" },
+      h("strong", { text: "Warnings" }),
+      h("ul", {}, warnings.map(w => h("li", { text: w })))
+    ));
+  }
+  const box = document.getElementById("messages");
+  box.replaceChildren(h("div", { class: "msg ok" }, parts[0]));
+  if (warnings && warnings.length) box.append(parts[1]);
+}
+
+function renderRegList() {
+  const list = document.getElementById("regList");
+  list.replaceChildren();
+  if (!state.data) return;
+  const q = state.search.trim().toLowerCase();
+  const regs = [...state.data.registers].sort((a, b) => a.address - b.address);
+  let shown = 0;
+  for (const reg of regs) {
+    const code = `REG_${hex2(reg.address)}`;
+    const haystack = `${code} ${reg.name || ""} ${reg.group || ""}`.toLowerCase();
+    if (q && !haystack.includes(q)) continue;
+    shown++;
+    const item = h("button", {
+      class: "regitem" + (reg.address === state.regAddr ? " active" : ""),
+      onclick: () => selectRegister(reg.address),
+      title: `${code} — ${reg.name || ""}`,
+    },
+      h("span", { class: "regaddr", text: code }),
+      h("span", { class: "regname", text: reg.name || "(unnamed)" })
+    );
+    list.append(item);
+  }
+  if (!shown) list.append(h("div", { class: "empty", text: "No matching registers" }));
+}
+
+function selectRegister(address) {
+  state.regAddr = address;
+  state.layoutIndex = 0;
+  state.fieldIndex = null;
+  renderRegList();
+  renderMain(false);
+}
+
+function selectField(index) {
+  state.fieldIndex = index;
+  renderMain(true);
+  requestAnimationFrame(() => {
+    const editor = document.getElementById("fieldEditor");
+    if (editor) editor.scrollIntoView({ block: "nearest" });
+  });
+}
+
+function layoutLabel(layout, index) {
+  const chips = (layout.chips || []).map(c => c.toUpperCase()).join(" + ");
+  const name = layout.name ? ` · ${layout.name}` : "";
+  const when = layout.when ? ` (${layout.when})` : "";
+  return `${chips || "Layout " + (index + 1)}${name}${when}`;
+}
+
+function selectInput(values, current, onChange) {
+  const select = h("select", { class: "input", onchange: e => onChange(e.target.value) });
+  for (const value of values) {
+    const option = h("option", { value, text: value });
+    if (value === current) option.selected = true;
+    select.append(option);
+  }
+  select.value = current;
+  return select;
+}
+
+function updateHeaderTitle(reg) {
+  const title = document.getElementById("regHeadingName");
+  if (title) title.textContent = reg.name || "(unnamed)";
+}
+
+function updateFieldRow(index, field) {
+  const row = document.querySelector(`tr[data-row="${index}"]`);
+  if (!row) return;
+  const cells = row.children;
+  cells[0].textContent = formatBits(field.bits);
+  cells[1].textContent = "0x" + formatMask(field.bits);
+  cells[2].textContent = fieldLabel(field);
+  cells[3].textContent = field.read;
+  cells[4].textContent = field.write;
+  cells[5].textContent = field.summary || field.name || "";
+}
+
+function updateLayoutTab(layout, index) {
+  const tab = document.querySelector(`button[data-layout-tab="${index}"]`);
+  if (tab) tab.textContent = layoutLabel(layout, index);
+}
+
+function addField() {
+  const layout = currentLayout();
+  if (!layout) return;
+  const used = new Set(layout.fields.flatMap(f => f.bits || []));
+  let freeBit = null;
+  for (let b = 15; b >= 0; b--) {
+    if (!used.has(b)) { freeBit = b; break; }
+  }
+  if (freeBit === null) {
+    alert("All 16 bits are already covered by fields. Remove or split an existing field first.");
+    return;
+  }
+  layout.fields.push({
+    symbol: "NEW_FIELD",
+    name: "New field",
+    bits: [freeBit],
+    read: "rw",
+    write: "rw",
+    summary: "",
+    description: "",
+  });
+  state.fieldIndex = layout.fields.length - 1;
+  setDirty();
+  renderMain(true);
+}
+
+function deleteField() {
+  const layout = currentLayout();
+  const field = currentField();
+  if (!layout || !field) return;
+  if (!confirm(`Delete field ${fieldLabel(field)}?`)) return;
+  layout.fields.splice(state.fieldIndex, 1);
+  state.fieldIndex = null;
+  setDirty();
+  renderMain(true);
+}
+
+function deleteRegister() {
+  const reg = currentReg();
+  if (!reg) return;
+  if (!confirm(`Delete REG_${hex2(reg.address)} — ${reg.name}?`)) return;
+  state.data.registers = state.data.registers.filter(r => r.address !== reg.address);
+  const remaining = [...state.data.registers].sort((a, b) => a.address - b.address);
+  state.regAddr = remaining.length ? remaining[0].address : null;
+  state.layoutIndex = 0;
+  state.fieldIndex = null;
+  setDirty();
+  renderRegList();
+  renderMain(false);
+}
+
+function addRegister() {
+  const used = new Set(state.data.registers.map(r => r.address));
+  let next = null;
+  for (let a = 0; a <= 0x7F; a++) {
+    if (!used.has(a)) { next = a; break; }
+  }
+  if (next === null) { alert("All 128 register addresses are already used."); return; }
+  const addrText = prompt("Register address (hex or decimal)", "0x" + hex2(next));
+  if (addrText === null) return;
+  const addr = Number(addrText);
+  if (!Number.isInteger(addr) || addr < 0 || addr > 0x7F) {
+    alert("Address must be an integer from 0x00 to 0x7F.");
+    return;
+  }
+  if (used.has(addr)) { alert(`REG_${hex2(addr)} already exists.`); return; }
+  const name = prompt("Register name", "New register");
+  if (name === null) return;
+  if (!name.trim()) { alert("A register name is required."); return; }
+  const reg = {
+    address: addr,
+    name: name.trim(),
+    group: "Other",
+    reset: Object.fromEntries(state.data.chips.map(chip => [chip, null])),
+    layouts: state.data.chips.map(chip => ({ chips: [chip], fields: [] })),
+  };
+  state.data.registers.push(reg);
+  state.regAddr = addr;
+  state.layoutIndex = 0;
+  state.fieldIndex = null;
+  setDirty();
+  renderRegList();
+  renderMain(false);
+}
+
+function renderRegisterMain(preserveScroll = false) {
+  const main = document.getElementById("main");
+  const scroll = main.scrollTop;
+  main.replaceChildren();
+  const reg = currentReg();
+  if (!reg) {
+    main.append(h("div", { class: "empty", text: "Select a register from the list, or create a new one." }));
+    return;
+  }
+  if (!Array.isArray(reg.layouts) || !reg.layouts.length) {
+    reg.layouts = [{ chips: [state.data.chips[0]], fields: [] }];
+  }
+  if (state.layoutIndex >= reg.layouts.length) state.layoutIndex = 0;
+
+  // Register metadata
+  const titleText = h("span", { id: "regHeadingName", text: reg.name || "(unnamed)" });
+  const headerCard = h("section", { class: "card" },
+    h("div", { class: "regtitle" },
+      h("span", { class: "badge", text: `REG_${hex2(reg.address)}` }),
+      h("h2", {}, titleText),
+      h("button", { class: "btn small danger", onclick: deleteRegister }, "Delete register")
+    ),
+    h("div", { class: "grid2" },
+      h("div", { class: "field" },
+        h("label", { text: "Name" }),
+        h("input", {
+          class: "input",
+          value: reg.name || "",
+          oninput: e => {
+            reg.name = e.target.value;
+            setDirty();
+            updateHeaderTitle(reg);
+            renderRegList();
+          },
+        })
+      ),
+      h("div", { class: "field" },
+        h("label", { text: "Group" }),
+        h("input", {
+          class: "input",
+          value: reg.group || "",
+          oninput: e => { reg.group = e.target.value; setDirty(); },
+        })
+      )
+    ),
+    h("div", { class: "resetrow" },
+      state.data.chips.map(chip => {
+        const input = h("input", {
+          class: "input mono",
+          value: formatWord((reg.reset || {})[chip]),
+          placeholder: "unknown",
+        });
+        input.addEventListener("change", () => {
+          try {
+            const value = parseWord(input.value);
+            if (!reg.reset) reg.reset = {};
+            reg.reset[chip] = value;
+            input.value = formatWord(value);
+            setDirty();
+          } catch (err) {
+            alert(err.message);
+            input.value = formatWord((reg.reset || {})[chip]);
+          }
+        });
+        return h("div", { class: "resetitem" },
+          h("label", { text: `${chip.toUpperCase()} reset` }),
+          input
+        );
+      })
+    )
+  );
+  main.append(headerCard);
+
+  // Layout tabs
+  const tabs = h("div", { class: "tabs" });
+  reg.layouts.forEach((layout, index) => {
+    tabs.append(h("button", {
+      class: "btn" + (index === state.layoutIndex ? " active" : ""),
+      "data-layout-tab": index,
+      onclick: () => {
+        state.layoutIndex = index;
+        state.fieldIndex = null;
+        renderMain(false);
+      },
+      text: layoutLabel(layout, index),
+    }));
+  });
+  main.append(tabs);
+
+  const layout = reg.layouts[state.layoutIndex];
+  if (!Array.isArray(layout.fields)) layout.fields = [];
+
+  const chipsInput = h("input", {
+    class: "input",
+    value: (layout.chips || []).join(", "),
+  });
+  chipsInput.addEventListener("change", () => {
+    const requested = chipsInput.value.split(",").map(s => s.trim().toLowerCase()).filter(Boolean);
+    if (!requested.length) { alert("A layout needs at least one chip."); chipsInput.value = (layout.chips || []).join(", "); return; }
+    const unknown = requested.filter(c => !state.data.chips.includes(c));
+    if (unknown.length) { alert("Unknown chip(s): " + unknown.join(", ")); chipsInput.value = (layout.chips || []).join(", "); return; }
+    if (new Set(requested).size !== requested.length) { alert("Duplicate chip in layout."); chipsInput.value = (layout.chips || []).join(", "); return; }
+    layout.chips = state.data.chips.filter(c => requested.includes(c));
+    chipsInput.value = layout.chips.join(", ");
+    updateLayoutTab(layout, state.layoutIndex);
+    setDirty();
+  });
+
+  const notesInput = h("textarea", {
+    class: "input",
+    rows: 3,
+    oninput: e => { layout.notes = e.target.value; setDirty(); },
+  }, layout.notes || "");
+  const usageInput = h("textarea", {
+    class: "input",
+    rows: 3,
+    oninput: e => { layout.usage = e.target.value; setDirty(); },
+  }, layout.usage || "");
+
+  const layoutCard = h("section", { class: "card" },
+    h("div", { class: "row wrap" },
+      h("div", { class: "field", style: "flex:1; min-width:220px;" },
+        h("label", { text: "Layout name" }),
+        h("input", {
+          class: "input",
+          value: layout.name || "",
+          placeholder: "optional",
+          oninput: e => { layout.name = e.target.value; updateLayoutTab(layout, state.layoutIndex); setDirty(); },
+        })
+      ),
+      h("div", { class: "field", style: "flex:1; min-width:220px;" },
+        h("label", { text: "Condition / when" }),
+        h("input", {
+          class: "input",
+          value: layout.when || "",
+          placeholder: "optional, e.g. RX mode",
+          oninput: e => { layout.when = e.target.value; updateLayoutTab(layout, state.layoutIndex); setDirty(); },
+        })
+      ),
+      h("div", { class: "field", style: "flex:0 1 220px;" },
+        h("label", { text: "Chips (comma separated)" }),
+        chipsInput
+      )
+    ),
+    h("div", { class: "grid2" },
+      h("div", { class: "field" },
+        h("label", { text: "Notes" }),
+        notesInput
+      ),
+      h("div", { class: "field" },
+        h("label", { text: "Usage" }),
+        usageInput
+      )
+    )
+  );
+  main.append(layoutCard);
+
+  // Fields table
+  const tbody = h("tbody");
+  layout.fields.forEach((field, index) => {
+    const row = h("tr", {
+      "data-row": index,
+      class: index === state.fieldIndex ? "selected" : "",
+      onclick: () => selectField(index),
+    },
+      h("td", { class: "mono", text: formatBits(field.bits) }),
+      h("td", { class: "mono", text: "0x" + formatMask(field.bits) }),
+      h("td", { class: "mono", text: fieldLabel(field) }),
+      h("td", { class: "mono", text: field.read }),
+      h("td", { class: "mono", text: field.write }),
+      h("td", { text: field.summary || field.name || "" })
+    );
+    tbody.append(row);
+  });
+  if (!layout.fields.length) {
+    tbody.append(h("tr", {}, h("td", { colspan: 6, class: "muted", text: "No fields in this layout." })));
+  }
+
+  const fieldsCard = h("section", { class: "card" },
+    h("div", { class: "toolbar" },
+      h("h3", { text: "Fields" }),
+      h("button", { class: "btn small", onclick: addField }, "+ Add field")
+    ),
+    h("table", {},
+      h("thead", {}, h("tr", {},
+        h("th", { text: "Bits" }),
+        h("th", { text: "Mask" }),
+        h("th", { text: "Field" }),
+        h("th", { text: "Read" }),
+        h("th", { text: "Write" }),
+        h("th", { text: "Summary" })
+      )),
+      tbody
+    )
+  );
+  main.append(fieldsCard);
+
+  // Field editor
+  const field = currentField();
+  if (!field) {
+    main.append(h("section", { class: "card" },
+      h("div", { class: "hint", text: "Select a field row above to edit its details, or add a new field." })
+    ));
+  } else {
+    const index = state.fieldIndex;
+
+    const textInput = (key, placeholder = "") => h("input", {
+      class: "input",
+      value: field[key] || "",
+      placeholder,
+      oninput: e => {
+        field[key] = e.target.value;
+        setDirty();
+        updateFieldRow(index, field);
+      },
+    });
+    const readSelect = selectInput(READ_CODES, field.read, value => {
+      field.read = value;
+      setDirty();
+      updateFieldRow(index, field);
+    });
+    const writeSelect = selectInput(WRITE_CODES, field.write, value => {
+      field.write = value;
+      setDirty();
+      updateFieldRow(index, field);
+    });
+    const bitsInput = h("input", {
+      class: "input mono",
+      value: formatBits(field.bits),
+      placeholder: "e.g. 15:13,11",
+    });
+    bitsInput.addEventListener("change", () => {
+      try {
+        const bits = parseBits(bitsInput.value);
+        const overlap = layout.fields.find((other, otherIndex) =>
+          otherIndex !== index && (other.bits || []).some(b => bits.includes(b))
+        );
+        if (overlap) throw new Error(`Bits overlap field ${fieldLabel(overlap)}.`);
+        field.bits = bits;
+        bitsInput.value = formatBits(bits);
+        setDirty();
+        updateFieldRow(index, field);
+      } catch (err) {
+        alert(err.message);
+        bitsInput.value = formatBits(field.bits);
+      }
+    });
+
+    const editor = h("section", { class: "card", id: "fieldEditor" },
+      h("div", { class: "editor-head" },
+        h("h3", { text: `Field bits ${formatBits(field.bits)} · ${fieldLabel(field)}` }),
+        h("button", { class: "btn small danger", onclick: deleteField }, "Delete field")
+      ),
+      h("div", { class: "grid2" },
+        h("div", { class: "field" }, h("label", { text: "Bits" }), bitsInput),
+        h("div", { class: "field" }, h("label", { text: "Symbol" }), textInput("symbol", "e.g. VCO_CAL_EN"))
+      ),
+      h("div", { class: "grid2" },
+        h("div", { class: "field" }, h("label", { text: "Name" }), textInput("name")),
+        h("div", { class: "field" }, h("label", { text: "Read" }), readSelect),
+        h("div", { class: "field" }, h("label", { text: "Write" }), writeSelect)
+      ),
+      h("div", { class: "field" },
+        h("label", { text: "Summary (table text)" }),
+        h("textarea", {
+          class: "input",
+          rows: 2,
+          oninput: e => { field.summary = e.target.value; setDirty(); updateFieldRow(index, field); },
+        }, field.summary || "")
+      ),
+      h("div", { class: "field" },
+        h("label", { text: "Description" }),
+        h("textarea", {
+          class: "input",
+          rows: 10,
+          oninput: e => { field.description = e.target.value; setDirty(); },
+        }, field.description || "")
+      )
+    );
+    main.append(editor);
+  }
+
+  if (preserveScroll) main.scrollTop = scroll;
+}
+
+function renderSidebarList() {
+  if (state.mode === "pages") renderPageList();
+  else renderRegList();
+}
+
+function updateModeUi() {
+  document.getElementById("modeRegistersBtn").classList.toggle("active", state.mode === "registers");
+  document.getElementById("modePagesBtn").classList.toggle("active", state.mode === "pages");
+  const search = document.getElementById("search");
+  search.placeholder = state.mode === "pages" ? "Search page or slug" : "Search register or name";
+  const newBtn = document.getElementById("newBtn");
+  newBtn.title = state.mode === "pages" ? "Add a page" : "Add a register";
+}
+
+function setMode(mode) {
+  if (state.mode === mode) return;
+  state.mode = mode;
+  state.search = "";
+  document.getElementById("search").value = "";
+  updateModeUi();
+  renderSidebarList();
+  renderMain(false);
+}
+
+function renderPageList() {
+  const list = document.getElementById("regList");
+  list.replaceChildren();
+  if (!state.pagesData) return;
+  const q = state.search.trim().toLowerCase();
+  const entries = state.pagesData.pages
+    .map((page, index) => ({ page, index }))
+    .sort((a, b) => (a.page.order - b.page.order) || String(a.page.title).localeCompare(String(b.page.title)));
+  let shown = 0;
+  for (const { page, index } of entries) {
+    const haystack = `${page.title || ""} ${page.slug || ""}`.toLowerCase();
+    if (q && !haystack.includes(q)) continue;
+    shown++;
+    list.append(h("button", {
+      class: "regitem" + (state.mode === "pages" && index === state.pageIndex ? " active" : ""),
+      onclick: () => selectPage(index),
+      title: `${page.title || ""} — ${page.slug || ""}`,
+    },
+      h("span", { class: "regaddr", text: String(page.order ?? "") }),
+      h("span", { class: "regname", text: page.title || "(untitled)" })
+    ));
+  }
+  if (!shown) list.append(h("div", { class: "empty", text: "No matching pages" }));
+}
+
+function selectPage(index) {
+  state.mode = "pages";
+  state.pageIndex = index;
+  updateModeUi();
+  renderSidebarList();
+  renderMain(false);
+}
+
+function slugify(text) {
+  return String(text || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function addPage() {
+  if (!state.pagesData) return;
+  const title = prompt("Page title", "New page");
+  if (title === null) return;
+  if (!title.trim()) { alert("A page title is required."); return; }
+  const pages = state.pagesData.pages;
+  const reserved = new Set([...(state.data.chips || []), "index", "differences", "registers"]);
+  const base = slugify(title) || "page";
+  let slug = base;
+  let suffix = 2;
+  while (reserved.has(slug) || pages.some(p => p.slug === slug)) {
+    slug = `${base}-${suffix++}`;
+  }
+  const order = pages.reduce((max, p) => Math.max(max, Number(p.order) || 0), 0) + 10;
+  pages.push({
+    slug,
+    title: title.trim(),
+    order,
+    markdown: `## ${title.trim()}\n\n`,
+  });
+  state.mode = "pages";
+  state.pageIndex = pages.length - 1;
+  updateModeUi();
+  setDirty();
+  renderSidebarList();
+  renderMain(false);
+}
+
+function deletePage() {
+  if (!state.pagesData || !state.pagesData.pages.length) return;
+  const page = state.pagesData.pages[state.pageIndex];
+  if (!page) return;
+  if (!confirm(`Delete page ${page.title}?`)) return;
+  state.pagesData.pages.splice(state.pageIndex, 1);
+  if (state.pageIndex >= state.pagesData.pages.length) {
+    state.pageIndex = Math.max(0, state.pagesData.pages.length - 1);
+  }
+  setDirty();
+  renderSidebarList();
+  renderMain(false);
+}
+
+function destroyMarkdownEditor() {
+  if (state.mde) {
+    try { state.mde.toTextArea(); } catch (_) {}
+    state.mde = null;
+  }
+}
+
+function makeMarkdownEditor(page, textarea) {
+  const mde = new EasyMDE({
+    element: textarea,
+    spellChecker: false,
+    autoDownloadFontAwesome: false,
+    status: false,
+    minHeight: "520px",
+    sideBySideFullscreen: false,
+    placeholder: "Write Markdown here...",
+    toolbar: [
+      { name: "bold", action: EasyMDE.toggleBold, text: "B", title: "Bold" },
+      { name: "italic", action: EasyMDE.toggleItalic, text: "I", title: "Italic" },
+      { name: "heading", action: EasyMDE.toggleHeadingSmaller, text: "H", title: "Heading" },
+      { name: "quote", action: EasyMDE.toggleBlockquote, text: "Quote", title: "Quote" },
+      { name: "link", action: EasyMDE.drawLink, text: "Link", title: "Link" },
+      { name: "code", action: EasyMDE.toggleCodeBlock, text: "Code", title: "Code block" },
+      { name: "table", action: EasyMDE.drawTable, text: "Table", title: "Table" },
+      { name: "ul", action: EasyMDE.toggleUnorderedList, text: "List", title: "Bullet list" },
+      { name: "ol", action: EasyMDE.toggleOrderedList, text: "1.", title: "Numbered list" },
+      "|",
+      { name: "side-by-side", action: EasyMDE.toggleSideBySide, text: "Split", title: "Side by side" },
+      { name: "preview", action: EasyMDE.togglePreview, text: "Preview", title: "Preview" },
+    ],
+  });
+  mde.codemirror.on("change", () => {
+    page.markdown = mde.value();
+    setDirty();
+  });
+  state.mde = mde;
+}
+
+function renderPageMain(preserveScroll = false) {
+  const main = document.getElementById("main");
+  const scroll = main.scrollTop;
+  main.replaceChildren();
+  if (!state.pagesData || !state.pagesData.pages.length) {
+    main.append(h("div", { class: "empty", text: "No pages yet. Use New to create one." }));
+    return;
+  }
+  if (state.pageIndex >= state.pagesData.pages.length) state.pageIndex = 0;
+  const page = state.pagesData.pages[state.pageIndex];
+
+  const filename = h("span", { class: "muted", id: "pageFilename", text: `docs/${page.slug}.md` });
+  const linkSelect = h("select", { class: "input" });
+  linkSelect.append(h("option", { value: "", text: "None (keep register references plain)" }));
+  for (const chip of state.data.chips) {
+    linkSelect.append(h("option", { value: chip, text: chip.toUpperCase() }));
+  }
+  linkSelect.value = page.link_chip || "";
+  linkSelect.addEventListener("change", () => {
+    if (linkSelect.value) page.link_chip = linkSelect.value;
+    else delete page.link_chip;
+    setDirty();
+  });
+
+  const metaCard = h("section", { class: "card" },
+    h("div", { class: "regtitle" },
+      h("span", { class: "badge", text: "PAGE" }),
+      h("h2", { text: page.title || "(untitled)" }),
+      filename,
+      h("button", { class: "btn small danger", onclick: deletePage }, "Delete page")
+    ),
+    h("div", { class: "grid2" },
+      h("div", { class: "field" },
+        h("label", { text: "Title" }),
+        h("input", {
+          class: "input",
+          value: page.title || "",
+          oninput: e => {
+            page.title = e.target.value;
+            const heading = document.querySelector("#main .regtitle h2");
+            if (heading) heading.textContent = page.title || "(untitled)";
+            setDirty();
+            renderSidebarList();
+          },
+        })
+      ),
+      h("div", { class: "field" },
+        h("label", { text: "Slug" }),
+        h("input", {
+          class: "input mono",
+          value: page.slug || "",
+          oninput: e => {
+            page.slug = e.target.value;
+            const fn = document.getElementById("pageFilename");
+            if (fn) fn.textContent = `docs/${page.slug}.md`;
+            setDirty();
+            renderSidebarList();
+          },
+        })
+      ),
+      h("div", { class: "field" },
+        h("label", { text: "Order" }),
+        h("input", {
+          class: "input",
+          type: "number",
+          min: 0,
+          step: 1,
+          value: page.order ?? 0,
+          oninput: e => {
+            const n = Number(e.target.value);
+            page.order = Number.isFinite(n) ? Math.trunc(n) : 0;
+            setDirty();
+            renderSidebarList();
+          },
+        })
+      ),
+      h("div", { class: "field" },
+        h("label", { text: "Link register references to chip" }),
+        linkSelect
+      )
+    )
+  );
+
+  const textarea = h("textarea", { spellcheck: "false" });
+  textarea.value = page.markdown || "";
+  const editorCard = h("section", { class: "card md-card" },
+    h("div", { class: "toolbar" },
+      h("h3", { text: "Markdown" }),
+      h("span", { class: "muted", text: "Editor: EasyMDE" })
+    ),
+    textarea
+  );
+  main.append(metaCard, editorCard);
+  makeMarkdownEditor(page, textarea);
+  if (preserveScroll) main.scrollTop = scroll;
+}
+
+function renderMain(preserveScroll = false) {
+  destroyMarkdownEditor();
+  if (state.mode === "pages") renderPageMain(preserveScroll);
+  else renderRegisterMain(preserveScroll);
+}
+
+function renderAll() {
+  renderSidebarList();
+  renderMain(false);
+  document.getElementById("dirty").textContent = state.dirty ? "Unsaved changes" : "";
+}
+
+async function loadData() {
+  try {
+    const [regResponse, pageResponse] = await Promise.all([
+      fetch("/api/data", { cache: "no-store" }),
+      fetch("/api/pages", { cache: "no-store" }),
+    ]);
+    const [regResult, pageResult] = await Promise.all([regResponse.json(), pageResponse.json()]);
+    if (!regResponse.ok || !regResult.ok) {
+      throw new Error((regResult.errors || ["Could not load registers.json"]).join("\n"));
+    }
+    if (!pageResponse.ok || !pageResult.ok) {
+      throw new Error((pageResult.errors || ["Could not load pages.json"]).join("\n"));
+    }
+    state.data = regResult.data;
+    state.pagesData = pageResult.pages;
+    state.dirty = false;
+    const regs = [...state.data.registers].sort((a, b) => a.address - b.address);
+    if (!regs.some(r => r.address === state.regAddr)) {
+      state.regAddr = regs.length ? regs[0].address : null;
+      state.layoutIndex = 0;
+    }
+    const pages = state.pagesData.pages || [];
+    if (state.pageIndex >= pages.length) state.pageIndex = Math.max(0, pages.length - 1);
+    state.fieldIndex = null;
+    clearMessages();
+    updateModeUi();
+    renderAll();
+  } catch (err) {
+    showErrors("Load failed", [String(err.message || err)]);
+  }
+}
+
+async function saveData() {
+  clearMessages();
+  const currentPage = state.mode === "pages"
+    ? (state.pagesData && state.pagesData.pages[state.pageIndex])
+    : null;
+  const savedPageSlug = currentPage ? currentPage.slug : null;
+  try {
+    const response = await fetch("/api/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ registers: state.data, pages: state.pagesData }),
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) {
+      showErrors("Cannot save", result.errors || ["Save failed"]);
+      return;
+    }
+    state.data = result.data;
+    state.pagesData = result.pages;
+    state.dirty = false;
+    state.fieldIndex = null;
+    if (!state.data.registers.some(r => r.address === state.regAddr)) {
+      const regs = [...state.data.registers].sort((a, b) => a.address - b.address);
+      state.regAddr = regs.length ? regs[0].address : null;
+      state.layoutIndex = 0;
+    }
+    const reg = currentReg();
+    if (reg && state.layoutIndex >= reg.layouts.length) state.layoutIndex = 0;
+    const pages = state.pagesData.pages || [];
+    if (savedPageSlug) {
+      const index = pages.findIndex(p => p.slug === savedPageSlug);
+      if (index >= 0) state.pageIndex = index;
+    }
+    if (state.pageIndex >= pages.length) state.pageIndex = Math.max(0, pages.length - 1);
+    renderAll();
+    showInfo("Saved data/registers.json and data/pages.json and rebuilt the Markdown docs.", result.warnings || []);
+  } catch (err) {
+    showErrors("Save failed", [String(err.message || err)]);
+  }
+}
+
+document.getElementById("search").addEventListener("input", e => {
+  state.search = e.target.value;
+  renderSidebarList();
+});
+document.getElementById("newBtn").addEventListener("click", () => {
+  if (state.mode === "pages") addPage();
+  else addRegister();
+});
+document.getElementById("modeRegistersBtn").addEventListener("click", () => setMode("registers"));
+document.getElementById("modePagesBtn").addEventListener("click", () => setMode("pages"));
+document.getElementById("saveBtn").addEventListener("click", saveData);
+document.getElementById("reloadBtn").addEventListener("click", () => {
+  if (state.dirty && !confirm("Discard unsaved changes and reload from disk?")) return;
+  loadData();
+});
+window.addEventListener("beforeunload", event => {
+  if (state.dirty) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+window.addEventListener("keydown", event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+    event.preventDefault();
+    saveData();
+  }
+});
+
+loadData();
+</script>
+</body>
+</html>
